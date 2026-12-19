@@ -68,6 +68,7 @@ open class ScreenAccessibility : AccessibilityService() {
 
     private fun clearInstance() {
         _instance.compareAndSet(this, null)
+        ScreenGlowOverlay.hideNow()
         overlayHost?.closeAll()
         overlayHost = null
         splash?.close()
