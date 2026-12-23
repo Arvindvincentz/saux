@@ -172,6 +172,10 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             com.wangzan101.mika.settings.RelayOAuthStore(settingsDir, com.wangzan101.mika.settings.KeystoreKeyCipher("mika-remote-oauth")))
     }
     val childRuns by lazy { FileChildRunStore(java.io.File(filesDir, "children-v3.json")) }
+    /** 询问 / 自主(默认自主);手机操作「做事时」里的「自主模式」经 [approvalControl] 改。 */
+    val approvals: com.wangzan101.mika.settings.ApprovalStore by lazy { com.wangzan101.mika.settings.ApprovalStore(java.io.File(filesDir, "approvals.json")) }
+    /** 全局的询问 / 自主和各任务自己的那一份。 */
+    val approvalControl: com.wangzan101.mika.settings.ApprovalControl by lazy { com.wangzan101.mika.settings.ApprovalControl(approvals) }
 
     /** 外部 MCP server 的设置(与「连接电脑」的 inbound 设置分开)。 */
     val mcpServers by lazy {
@@ -408,8 +412,6 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
             isSharedWorkspace = { id -> workspaceResolver.isShared(id) },
             onDeleted = { id ->
                 com.wangzan101.mika.task.DeviceImportStore.get(app).removeConversation(id)
-                // 任务交给用户、放在这段对话里的文件(没存到手机的那份)跟着对话删
-                com.wangzan101.mika.chat.KeptFiles.deleteFor(app, id)
             },
         )
     }
@@ -460,6 +462,17 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
     val selfUi = com.wangzan101.mika.self.SelfUi()
 
     /** 更新镜像:用户可增删改排序;检查更新和下载都按它走,官方 GitHub 始终兜底。 */
+    /** Skydive 握手报的客户端版本;官方地址问不到时走和检查更新同一份镜像。 */
+    val skydiveVersions: com.wangzan101.mika.core.cap.phone.skydive.SkydiveClientVersions by lazy {
+        val prefs = getSharedPreferences("skydive_client", MODE_PRIVATE)
+        val official = com.wangzan101.mika.core.cap.phone.skydive.SkydiveProtocol.CLIENT_VERSION_URL
+        com.wangzan101.mika.core.cap.phone.skydive.SkydiveClientVersions(
+            ProviderStore.shortHttp,
+            urls = { (listOf(official) + com.wangzan101.mika.about.UpdateMirrors.candidates(official, updateMirrors.snapshot())).distinct() },
+            load = { prefs.getString("version", null) },
+            save = { prefs.edit().putString("version", it).apply() },
+        )
+    }
     val updateMirrors: com.wangzan101.mika.about.UpdateMirrorStore by lazy {
         com.wangzan101.mika.about.UpdateMirrorStore(java.io.File(filesDir, com.wangzan101.mika.about.UpdateMirrorStore.FILE))
     }

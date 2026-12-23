@@ -12,7 +12,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.widget.Toast
+import com.wangzan101.mika.cap.phone.a11y.isSelfInput
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -233,6 +235,8 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean = ev.isSelfInput() || super.dispatchTouchEvent(ev)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -855,6 +859,7 @@ private fun MikaRoot(
                             },
                             // 入口常驻:没配凭据/协议不兼容时进的是门禁页(说明 + 去配置),不静默消失
                             onVoiceCall = { localVoiceCall++ },
+                            onSkydive = { nav.push(Route.Skydive) },
                             openDeskRun = { id, phase ->
                                 voiceCallScope.launch {
                                     val live = app.taskState.run(id)?.runId?.value
@@ -941,6 +946,14 @@ private fun MikaRoot(
             nav.push(Route.Models)
         })
         Route.VoicePacks -> com.wangzan101.mika.voice.ui.VoicePacksScreen(onBack = back)
+        Route.Skydive -> com.wangzan101.mika.skydive.ui.SkydiveScreen(
+            onBack = { nav.leave(Route.Skydive) },
+            phoneHelper = status.builtinShell,
+            // 和对话页一样按助手此刻的状态挑:重连、去授权 Shizuku、打开无线调试或走设置引导
+            onPhoneSetup = {
+                onFix(com.wangzan101.mika.settings.ui.StatusCopy.directFix(com.wangzan101.mika.settings.Problem.PhoneHelper(status.builtinShell)) ?: Fix.OpenPhoneSetup)
+            },
+        )
         Route.MiniApps -> {
             val draft = androidx.compose.ui.res.stringResource(R.string.miniapp_new_draft)
             // 「新建」:开一个新对话,输入框预填「帮我做一个小应用：」,和别处预填文字走同一条路
